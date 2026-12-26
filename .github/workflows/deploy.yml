@@ -34,5 +34,5 @@ jobs:
           entry_point: contactForm
           environment: GEN_2
           allow_unauthenticated: true
-          # Dynamically bind your SendGrid Secret Key to the environment
-          environment_variables: SENDGRID_API_KEY=${{ secrets.SENDGRID_API_KEY }}
+          # Dynamically bind your Gmail SMTP credentials to the environment
+          environment_variables: GMAIL_USER=naveen.h760@gmail.com,GMAIL_APP_PASSWORD=${{ secrets.GMAIL_APP_PASSWORD }}

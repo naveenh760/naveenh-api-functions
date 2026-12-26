@@ -7,14 +7,14 @@
     "start": "npx @google-cloud/functions-framework --target=contactForm",
     "dev": "npx @google-cloud/functions-framework --target=contactForm --port=8080"
   },
-  "dependencies": {
-    "@sendgrid/mail": "^8.1.3"
-  },
   "devDependencies": {
     "@google-cloud/functions-framework": "^3.4.2"
   },
   "engines": {
     "node": ">=22"
   },
-  "private": true
+  "private": true,
+  "dependencies": {
+    "nodemailer": "^11.4.0"
+  }
 }

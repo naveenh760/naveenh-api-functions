@@ -1,4 +1,4 @@
-const sgMail = require('@sendgrid/mail');
+const nodemailer = require('nodemailer');
 
 // Safelist of origins allowed to invoke this API
 const ALLOWED_ORIGINS = [
@@ -12,7 +12,7 @@ const ALLOWED_ORIGINS = [
 ];
 
 /**
- * HTTP Google Cloud Function to handle contact form submissions and email them via SendGrid.
+ * HTTP Google Cloud Function to handle contact form submissions and email them via Gmail SMTP.
  * 
  * @param {Object} req Cloud Function request context.
  * @param {Object} res Cloud Function response context.
@@ -60,57 +60,57 @@ exports.contactForm = async (req, res) => {
     return res.status(400).json({ status: 'error', message: 'Message is a required field.' });
   }
 
-  // Ensure SendGrid API Key is configured
-  const apiKey = process.env.SENDGRID_API_KEY;
-  if (!apiKey) {
-    console.error('Configuration Error: SENDGRID_API_KEY environment variable is not defined.');
+  // Ensure Gmail SMTP credentials are configured
+  const gmailUser = (process.env.GMAIL_USER || 'naveen.h760@gmail.com').trim();
+  const appPassword = (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+  if (!appPassword) {
+    console.error('Configuration Error: GMAIL_APP_PASSWORD environment variable is not defined.');
     return res.status(500).json({
       status: 'error',
       message: 'Internal Server Error. API service configuration is incomplete.'
     });
   }
 
-  // Set the SendGrid API Key
-  sgMail.setApiKey(apiKey);
+  const transporter = nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    auth: {
+      user: gmailUser,
+      pass: appPassword
+    }
+  });
+
+  const cleanName = name.trim().replace(/[\r\n"]/g, '');
+  const cleanEmail = email.trim().replace(/[\r\n]/g, '');
+  const cleanSubject = subject.trim().replace(/[\r\n]+/g, ' ');
 
   // Construct the email payload
   const emailPayload = {
-    to: 'naveen.h760@gmail.com',         // Your verified destination inbox
-    from: 'contact@naveenh.in',          // Your SendGrid verified sender identity
-    replyTo: email.trim(),               // Directly reply to the client who filled the form!
-    subject: `New Lead: ${subject.trim()}`,
+    from: `"Portfolio Contact Form" <${gmailUser}>`,
+    to: gmailUser,
+    replyTo: `"${cleanName}" <${cleanEmail}>`,
+    subject: `New Lead: ${cleanSubject}`,
     text: `You have received a new message from your website contact form.\n\n` +
           `----------------------------------------\n` +
           `Sender Details:\n` +
-          `Name:  ${name.trim()}\n` +
-          `Email: ${email.trim()}\n` +
+          `Name:  ${cleanName}\n` +
+          `Email: ${cleanEmail}\n` +
           `----------------------------------------\n\n` +
           `Message:\n` +
           `${message.trim()}\n`
   };
 
   try {
-    console.log(`Attempting to send contact email from ${email} regarding: ${subject}`);
-    const [response] = await sgMail.send(emailPayload);
-    
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      console.log('Contact form email successfully dispatched via SendGrid.');
-      return res.status(200).json({
-        status: 'success',
-        message: 'Your message has been sent successfully!'
-      });
-    } else {
-      throw new Error(`SendGrid responded with unexpected status code: ${response.statusCode}`);
-    }
+    console.log(`Attempting to send contact email from ${cleanEmail} regarding: ${cleanSubject}`);
+    const info = await transporter.sendMail(emailPayload);
+    console.log('Contact form email successfully dispatched via Gmail SMTP:', info.messageId);
+    return res.status(200).json({
+      status: 'success',
+      message: 'Your message has been sent successfully!'
+    });
   } catch (error) {
-    console.error('Failed to dispatch email through SendGrid API:', error);
-    
-    // Check if there are descriptive error details inside the SendGrid response payload
-    const sendGridErrorDetails = error.response && error.response.body && error.response.body.errors;
-    if (sendGridErrorDetails) {
-      console.error('SendGrid API Error Details:', JSON.stringify(sendGridErrorDetails));
-    }
-
+    console.error('Failed to dispatch email through Gmail SMTP:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to send message. Please try again later.'
